@@ -1,6 +1,6 @@
 // src/components/Marketplace/JoinVendorSection.jsx
 import React from "react";
-import { Link } from "react-router-dom";
+import AuthNavLink from "../../../src/components/AuthNavLink";
 
 export default function JoinVendorSection() {
   return (
@@ -22,12 +22,12 @@ export default function JoinVendorSection() {
         </div>
 
         <div className="shrink-0 w-full md:w-auto text-center">
-          <Link
+          <AuthNavLink
             to="/signup"
             className="block w-full md:inline-block bg-blue-600 hover:bg-blue-500 text-white text-sm font-semibold px-6 py-3 rounded-xl transition shadow-md whitespace-nowrap"
           >
             Apply as Verified Vendor
-          </Link>
+          </AuthNavLink>
           <p className="text-[10px] text-gray-400 mt-2">
             Zero listing fees for cottage industries.
           </p>

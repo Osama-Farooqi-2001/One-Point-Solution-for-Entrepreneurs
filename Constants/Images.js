@@ -1,13 +1,4 @@
-export const AboutImg = '../images/About.jpg'
-export const BackEndDev = '../images/Back End Dev LOGO.jpg'
-export const Islamabad = '../images/islamabad.jpg'
-export const Karachi = '../images/Karachi.jfif'
-export const Lahore = '../images/lahore.jpg'
-export const Multan = '../images/Multan.jpg'
-export const PythonLogo = '../images/Python-Symbol.png'
-export const ReactLogo = '../images/React_LOGO.jpg'
-export const HomePageImage = '../images/Sample image 1.jpg'
-export const MainBackGround = '../images/test.jpg'
-export const UXUILogo = '../images/UXUILogo.jpg'
-export const WebDevLogo = '../images/Web Dev LOGO.jpg'
-export const NextJSLogo = '../images/next-js-logo-png_seeklogo-321806.png'
+import verifiedUserLogo from "../images/Verified User Logo.png";
+
+/** Vite-resolved URL for the admin-verified user badge */
+export const VerifiedUsers = verifiedUserLogo;

@@ -1,0 +1,12 @@
+{
+  "vendorUsername": "masters.bottels",
+  "vendorName": "Masters Bottels",
+  "brand": "Masters Bottels Attars",
+  "currency": "PKR",
+  "unitOfMeasure": "bottle",
+  "skuPrefix": "MB-ATTAR",
+  "stockThreshold": 10,
+  "productCount": 20,
+  "imagesPerProduct": 2,
+  "note": "20 distinct perfume oil bottle listings seeded as Published with images under /uploads/marketplace/"
+}

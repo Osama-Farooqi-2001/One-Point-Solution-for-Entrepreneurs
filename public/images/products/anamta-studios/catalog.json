@@ -1,0 +1,13 @@
+{
+  "vendorUsername": "anamta.studios",
+  "vendorName": "Anamta Studios",
+  "brand": "Anamta Studios Packaging",
+  "specialty": "Packaging graphics, box design, and product labeling",
+  "currency": "PKR",
+  "unitOfMeasure": "package",
+  "skuPrefix": "AS-PACK",
+  "stockThreshold": 10,
+  "productCount": 10,
+  "imagesPerProduct": 2,
+  "note": "10 packaging expert listings seeded as Published with images under /uploads/marketplace/"
+}

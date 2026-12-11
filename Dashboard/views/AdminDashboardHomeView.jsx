@@ -1,0 +1,1077 @@
+import React, { useEffect, useState } from "react";
+import AppIcon from "../../src/components/ui/AppIcon";
+import { VIEW_KEYS } from "../constants/views";
+import API from "../../src/api/api";
+import { fetchUserReport, fetchBookingReport } from "../../src/api/adminApi";
+import { fetchOrdersForPaymentReview } from "../../src/api/ordersApi";
+import { fetchLowStockProducts } from "../../src/api/vendorProductsApi";
+import { fetchMarketplaceProducts } from "../../src/api/marketplaceApi";
+import { normalizeList } from "../../src/api/apiUtils";
+
+function fmt(value, fallback = "0") {
+  if (value === null || value === undefined) return fallback;
+  if (typeof value === "number") return value.toLocaleString();
+  return String(value);
+}
+
+function CounterButton({ label, value, icon, onClick, tone = "text-slate-900" }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="flex w-full items-end justify-between gap-3 border-b border-slate-100 pb-3 text-left transition last:border-0 last:pb-0 hover:opacity-80"
+    >
+      <span className="inline-flex items-center gap-2 text-sm text-slate-500">
+        <AppIcon name={icon} size="xs" className="text-slate-400" />
+        {label}
+      </span>
+      <span className={`text-2xl font-semibold tabular-nums ${tone}`}>{fmt(value)}</span>
+    </button>
+  );
+}
+
+function RoleRow({ label, icon, count, total, tone }) {
+  const pct = total > 0 ? Math.round((count / total) * 100) : 0;
+  return (
+    <div className="min-w-0">
+      <div className="mb-1 flex items-baseline justify-between gap-2">
+        <span className="inline-flex min-w-0 items-center gap-1.5 text-sm font-medium text-slate-700">
+          <AppIcon name={icon} size="xs" className="shrink-0 text-slate-400" />
+          <span className="truncate">{label}</span>
+        </span>
+        <span className="shrink-0 text-xs tabular-nums text-slate-500 sm:text-sm">
+          {fmt(count)}
+          <span className="ml-1 text-slate-400">· {pct}%</span>
+        </span>
+      </div>
+      <div className="h-1 overflow-hidden rounded-full bg-slate-100">
+        <div
+          className={`h-full rounded-full transition-[width] duration-700 ease-out ${tone}`}
+          style={{ width: `${Math.max(pct, pct > 0 ? 4 : 0)}%` }}
+        />
+      </div>
+    </div>
+  );
+}
+
+const ROLE_ROWS = [
+  {
+    label: "Entrepreneurs",
+    short: "Founders",
+    key: "totalEntrepreneurs",
+    icon: "rocket",
+    tone: "bg-[#080c1b]",
+    fill: "#080c1b",
+  },
+  {
+    label: "Mentors",
+    short: "Mentors",
+    key: "totalMentors",
+    icon: "graduation-cap",
+    tone: "bg-slate-700",
+    fill: "#334155",
+  },
+  {
+    label: "Vendors",
+    short: "Vendors",
+    key: "totalVendors",
+    icon: "store",
+    tone: "bg-blue-600",
+    fill: "#2563eb",
+  },
+  {
+    label: "Marketing",
+    short: "Marketing",
+    key: "totalMarketing",
+    icon: "megaphone",
+    tone: "bg-slate-500",
+    fill: "#64748b",
+  },
+  {
+    label: "Couriers",
+    short: "Couriers",
+    key: "totalCouriers",
+    icon: "truck",
+    tone: "bg-slate-300",
+    fill: "#94a3b8",
+  },
+];
+
+const CHART_TYPES = [
+  { id: "bar", label: "Bars" },
+  { id: "donut", label: "Donut" },
+  { id: "horizontal", label: "Rows" },
+  { id: "table", label: "Table" },
+];
+
+function roleValues(stats) {
+  return ROLE_ROWS.map((row) => ({
+    ...row,
+    value: Number(stats?.[row.key] ?? 0) || 0,
+  }));
+}
+
+function RoleEmptyNote({ total }) {
+  if (total > 0) return null;
+  return (
+    <p className="mt-1 text-center text-xs text-slate-400">
+      No role counts yet — chart will fill as users join.
+    </p>
+  );
+}
+
+function RoleBarChart({ stats, total }) {
+  const rows = roleValues(stats);
+  const values = rows.map((r) => r.value);
+  const max = Math.max(...values, 1);
+  const width = 480;
+  const height = 168;
+  const padL = 28;
+  const padR = 12;
+  const padT = 18;
+  const padB = 36;
+  const chartW = width - padL - padR;
+  const chartH = height - padT - padB;
+  const gap = 14;
+  const barW = (chartW - gap * (ROLE_ROWS.length - 1)) / ROLE_ROWS.length;
+
+  return (
+    <div className="w-full overflow-hidden">
+      <svg
+        viewBox={`0 0 ${width} ${height}`}
+        className="h-40 w-full sm:h-44"
+        role="img"
+        aria-label="Users by role bar chart"
+      >
+        {[0, 0.5, 1].map((t) => {
+          const y = padT + chartH * (1 - t);
+          const tick = Math.round(max * t);
+          return (
+            <g key={t}>
+              <line
+                x1={padL}
+                x2={width - padR}
+                y1={y}
+                y2={y}
+                stroke="#e2e8f0"
+                strokeWidth="1"
+              />
+              <text
+                x={padL - 6}
+                y={y + 3}
+                textAnchor="end"
+                className="fill-slate-400"
+                style={{ fontSize: 9 }}
+              >
+                {tick}
+              </text>
+            </g>
+          );
+        })}
+
+        {rows.map((row, i) => {
+          const value = row.value;
+          const h = (value / max) * chartH;
+          const x = padL + i * (barW + gap);
+          const y = padT + chartH - h;
+          return (
+            <g key={row.key}>
+              <rect
+                x={x}
+                y={y}
+                width={barW}
+                height={Math.max(h, value > 0 ? 3 : 0)}
+                rx="6"
+                fill={row.fill}
+                opacity={value > 0 ? 0.95 : 0.25}
+              >
+                <title>
+                  {row.label}: {value}
+                </title>
+              </rect>
+              {value > 0 && (
+                <text
+                  x={x + barW / 2}
+                  y={y - 5}
+                  textAnchor="middle"
+                  className="fill-slate-700"
+                  style={{ fontSize: 10, fontWeight: 600 }}
+                >
+                  {fmt(value)}
+                </text>
+              )}
+              <text
+                x={x + barW / 2}
+                y={height - 12}
+                textAnchor="middle"
+                className="fill-slate-500"
+                style={{ fontSize: 10 }}
+              >
+                {row.short}
+              </text>
+            </g>
+          );
+        })}
+      </svg>
+      <RoleEmptyNote total={total} />
+    </div>
+  );
+}
+
+function RoleDonutChart({ stats, total }) {
+  const rows = roleValues(stats);
+  const safeTotal = Math.max(total, 1);
+  const size = 180;
+  const cx = size / 2;
+  const cy = size / 2;
+  const radius = 62;
+  const stroke = 22;
+  const circumference = 2 * Math.PI * radius;
+  let offset = 0;
+
+  return (
+    <div className="flex flex-col items-center gap-4 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
+      <div className="relative shrink-0">
+        <svg
+          viewBox={`0 0 ${size} ${size}`}
+          className="h-40 w-40 sm:h-44 sm:w-44"
+          role="img"
+          aria-label="Users by role donut chart"
+        >
+          <circle
+            cx={cx}
+            cy={cy}
+            r={radius}
+            fill="none"
+            stroke="#e2e8f0"
+            strokeWidth={stroke}
+          />
+          {rows.map((row) => {
+            const value = row.value;
+            const portion = value / safeTotal;
+            const dash = portion * circumference;
+            const gap = circumference - dash;
+            const el = (
+              <circle
+                key={row.key}
+                cx={cx}
+                cy={cy}
+                r={radius}
+                fill="none"
+                stroke={row.fill}
+                strokeWidth={stroke}
+                strokeDasharray={`${dash} ${gap}`}
+                strokeDashoffset={-offset}
+                strokeLinecap="butt"
+                transform={`rotate(-90 ${cx} ${cy})`}
+                opacity={value > 0 ? 0.95 : 0}
+              >
+                <title>
+                  {row.label}: {value}
+                </title>
+              </circle>
+            );
+            offset += dash;
+            return el;
+          })}
+          <text
+            x={cx}
+            y={cy - 4}
+            textAnchor="middle"
+            className="fill-slate-900"
+            style={{ fontSize: 22, fontWeight: 700 }}
+          >
+            {fmt(total)}
+          </text>
+          <text
+            x={cx}
+            y={cy + 14}
+            textAnchor="middle"
+            className="fill-slate-400"
+            style={{ fontSize: 10, fontWeight: 600 }}
+          >
+            accounts
+          </text>
+        </svg>
+      </div>
+      <ul className="grid w-full min-w-0 grid-cols-1 gap-2 sm:max-w-xs">
+        {rows.map((row) => {
+          const pct = total > 0 ? Math.round((row.value / total) * 100) : 0;
+          return (
+            <li key={row.key} className="flex items-center gap-2.5 text-sm">
+              <span
+                className="h-2.5 w-2.5 shrink-0 rounded-full"
+                style={{ backgroundColor: row.fill }}
+                aria-hidden="true"
+              />
+              <span className="min-w-0 flex-1 truncate text-slate-700">{row.label}</span>
+              <span className="shrink-0 tabular-nums text-slate-500">
+                {fmt(row.value)}
+                <span className="ml-1 text-slate-400">· {pct}%</span>
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
+
+function RoleHorizontalChart({ stats, total }) {
+  const rows = roleValues(stats);
+  const max = Math.max(...rows.map((r) => r.value), 1);
+
+  return (
+    <div className="space-y-3">
+      {rows.map((row) => {
+        const pct = Math.round((row.value / max) * 100);
+        const share = total > 0 ? Math.round((row.value / total) * 100) : 0;
+        return (
+          <div key={row.key} className="min-w-0">
+            <div className="mb-1 flex items-baseline justify-between gap-2">
+              <span className="inline-flex min-w-0 items-center gap-1.5 text-sm font-medium text-slate-700">
+                <AppIcon name={row.icon} size="xs" className="shrink-0 text-slate-400" />
+                <span className="truncate">{row.label}</span>
+              </span>
+              <span className="shrink-0 text-xs tabular-nums text-slate-500 sm:text-sm">
+                {fmt(row.value)}
+                <span className="ml-1 text-slate-400">· {share}%</span>
+              </span>
+            </div>
+            <div className="h-2.5 overflow-hidden rounded-full bg-slate-100">
+              <div
+                className="h-full rounded-full transition-[width] duration-700 ease-out"
+                style={{
+                  width: `${Math.max(pct, row.value > 0 ? 6 : 0)}%`,
+                  backgroundColor: row.fill,
+                }}
+              />
+            </div>
+          </div>
+        );
+      })}
+      <RoleEmptyNote total={total} />
+    </div>
+  );
+}
+
+function RoleTableChart({ stats, total }) {
+  const rows = roleValues(stats);
+  return (
+    <div className="overflow-hidden rounded-xl border border-slate-200">
+      <table className="w-full min-w-0 text-left text-sm">
+        <thead className="bg-slate-50 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+          <tr>
+            <th className="px-3 py-2.5">Role</th>
+            <th className="px-3 py-2.5 text-right">Users</th>
+            <th className="px-3 py-2.5 text-right">Share</th>
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-slate-100">
+          {rows.map((row) => {
+            const share = total > 0 ? Math.round((row.value / total) * 100) : 0;
+            return (
+              <tr key={row.key} className="bg-white">
+                <td className="px-3 py-2.5">
+                  <span className="inline-flex items-center gap-2 font-medium text-slate-800">
+                    <span
+                      className="h-2 w-2 rounded-full"
+                      style={{ backgroundColor: row.fill }}
+                      aria-hidden="true"
+                    />
+                    {row.label}
+                  </span>
+                </td>
+                <td className="px-3 py-2.5 text-right tabular-nums text-slate-900">
+                  {fmt(row.value)}
+                </td>
+                <td className="px-3 py-2.5 text-right tabular-nums text-slate-500">
+                  {share}%
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+      <RoleEmptyNote total={total} />
+    </div>
+  );
+}
+
+function RoleDistributionChart({ stats, total, chartType }) {
+  return (
+    <div className="min-w-0">
+      {chartType === "donut" ? (
+        <RoleDonutChart stats={stats} total={total} />
+      ) : chartType === "horizontal" ? (
+        <RoleHorizontalChart stats={stats} total={total} />
+      ) : chartType === "table" ? (
+        <RoleTableChart stats={stats} total={total} />
+      ) : (
+        <RoleBarChart stats={stats} total={total} />
+      )}
+      {chartType === "donut" ? <RoleEmptyNote total={total} /> : null}
+    </div>
+  );
+}
+
+const EMPTY_OPS = {
+  newUsers90d: null,
+  pendingProducts: null,
+  paymentReviews: null,
+  lowStock: null,
+  bestSellers: null,
+  bookingBreakdown: [],
+  topBestSellers: [],
+};
+
+function daysAgoIso(days) {
+  const d = new Date();
+  d.setUTCDate(d.getUTCDate() - days);
+  return d.toISOString().slice(0, 10);
+}
+
+async function fetchPendingProductCount() {
+  try {
+    const response = await API.get("/admin/products/pending", {
+      params: { page: 1, pageSize: 1 },
+    });
+    const total =
+      response.data?.totalCount ??
+      response.data?.TotalCount ??
+      response.data?.count ??
+      response.data?.Count;
+    if (Number.isFinite(Number(total))) return Number(total);
+    return normalizeList(response.data?.items ?? response.data).length;
+  } catch {
+    return 0;
+  }
+}
+
+function Panel({ children, className = "" }) {
+  return (
+    <section
+      className={`rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6 ${className}`}
+    >
+      {children}
+    </section>
+  );
+}
+
+export default function AdminDashboardHomeView({
+  auth,
+  stats,
+  onNavigate,
+  navigateToView,
+}) {
+  const s = stats ?? {};
+  const activeUsers = s.activeUsers ?? s.totalUsers ?? 0;
+  const pending = s.pendingVerifications ?? 0;
+  const verifiedUsers = s.verifiedUsers ?? s.verifiedProviders ?? 0;
+  const rejectedUsers = s.rejectedUsers ?? 0;
+  const unverifiedUsers = s.unverifiedUsers ?? pending;
+  const roleTotal = ROLE_ROWS.reduce((sum, row) => sum + (s[row.key] ?? 0), 0);
+  const [ops, setOps] = useState(EMPTY_OPS);
+  const [roleChartType, setRoleChartType] = useState("bar");
+
+  useEffect(() => {
+    let cancelled = false;
+    const from = daysAgoIso(90);
+    const to = daysAgoIso(0);
+
+    (async () => {
+      const settled = await Promise.allSettled([
+        fetchUserReport(from, to),
+        fetchBookingReport(from, to),
+        fetchPendingProductCount(),
+        fetchOrdersForPaymentReview(),
+        fetchLowStockProducts(),
+        fetchMarketplaceProducts({ sort: "bestsellers", pageSize: 50 }),
+      ]);
+
+      if (cancelled) return;
+
+      const userReport = settled[0].status === "fulfilled" ? settled[0].value : null;
+      const bookingReport = settled[1].status === "fulfilled" ? settled[1].value : null;
+      const pendingProducts = settled[2].status === "fulfilled" ? settled[2].value : 0;
+      const paymentReviews =
+        settled[3].status === "fulfilled" ? normalizeList(settled[3].value).length : 0;
+      const lowStockRaw = settled[4].status === "fulfilled" ? settled[4].value : [];
+      const lowStock = Array.isArray(lowStockRaw)
+        ? lowStockRaw.length
+        : Number(lowStockRaw?.count ?? lowStockRaw?.Count ?? 0) || 0;
+      const catalog = settled[5].status === "fulfilled" ? normalizeList(settled[5].value) : [];
+      const flagged = catalog.filter((p) => p.isBestSeller);
+      const bestSellers = flagged.length;
+      const topBestSellers = [...(flagged.length ? flagged : catalog)]
+        .sort(
+          (a, b) =>
+            Number(b.soldQuantity || 0) - Number(a.soldQuantity || 0) ||
+            String(a.name || "").localeCompare(String(b.name || ""))
+        )
+        .slice(0, 4)
+        .map((p) => ({
+          id: p.id,
+          name: p.name || "Product",
+          vendorName: p.vendorName || "Vendor",
+          soldQuantity: Number(p.soldQuantity || 0) || 0,
+          isBestSeller: Boolean(p.isBestSeller),
+        }));
+
+      const bookingItems = normalizeList(
+        bookingReport?.items ?? bookingReport?.Items ?? bookingReport
+      );
+      const bookingBreakdown = bookingItems
+        .map((row) => ({
+          status: String(row.status ?? row.Status ?? "—"),
+          total: Number(row.totalBookings ?? row.TotalBookings ?? row.count ?? row.Count ?? 0) || 0,
+        }))
+        .filter((row) => row.total > 0)
+        .sort((a, b) => b.total - a.total)
+        .slice(0, 5);
+
+      setOps({
+        newUsers90d: Number(
+          userReport?.newUsers ?? userReport?.NewUsers ?? userReport?.new_users ?? 0
+        ) || 0,
+        pendingProducts: Number(pendingProducts) || 0,
+        paymentReviews,
+        lowStock,
+        bestSellers,
+        bookingBreakdown,
+        topBestSellers,
+      });
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const openUsers = (status) => {
+    if (navigateToView) {
+      navigateToView(
+        VIEW_KEYS.USERS,
+        status ? { status } : {}
+      );
+      return;
+    }
+    onNavigate?.("/users");
+  };
+
+  const hour = new Date().getHours();
+  const greeting =
+    hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
+
+  const opsQueueTotal =
+    (ops.pendingProducts ?? 0) + (ops.paymentReviews ?? 0) + (ops.lowStock ?? 0);
+  const attentionLines = [];
+  if ((ops.pendingProducts ?? 0) > 0) {
+    attentionLines.push(`${fmt(ops.pendingProducts)} product approval${ops.pendingProducts === 1 ? "" : "s"}`);
+  }
+  if ((ops.paymentReviews ?? 0) > 0) {
+    attentionLines.push(`${fmt(ops.paymentReviews)} payment review${ops.paymentReviews === 1 ? "" : "s"}`);
+  }
+  if ((ops.lowStock ?? 0) > 0) {
+    attentionLines.push(`${fmt(ops.lowStock)} low-stock item${ops.lowStock === 1 ? "" : "s"}`);
+  }
+
+  return (
+    <div className="mx-auto w-full max-w-7xl space-y-5 pb-8 sm:space-y-6">
+      <header className="flex flex-col gap-4 border-b border-slate-200 pb-5 md:flex-row md:items-end md:justify-between">
+        <div className="min-w-0">
+          <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-blue-700 sm:text-[11px]">
+            Live platform pulse
+          </p>
+          <h2 className="mt-1.5 break-words text-2xl font-semibold tracking-tight text-slate-950 sm:text-3xl">
+            {greeting}, {auth.username}
+          </h2>
+          <p className="mt-2 max-w-2xl text-sm leading-relaxed text-slate-500">
+            People, verifications, marketplace ops, and movement across Upstart — in one workspace view.
+          </p>
+        </div>
+
+        <div className="grid grid-cols-2 gap-6 sm:flex sm:items-center sm:gap-8 sm:text-right lg:grid-cols-3">
+          <div>
+            <p className="inline-flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wide text-slate-400 sm:text-[11px]">
+              <AppIcon name="users" size="xs" className="text-slate-400" />
+              Active users
+            </p>
+            <p className="mt-0.5 text-2xl font-semibold tabular-nums tracking-tight text-slate-900 sm:text-3xl">
+              {fmt(activeUsers)}
+            </p>
+          </div>
+          <div className="hidden h-12 w-px bg-slate-200 sm:block" aria-hidden="true" />
+          <div>
+            <p className="inline-flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wide text-slate-400 sm:text-[11px]">
+              <AppIcon name="shield-check" size="xs" className="text-slate-400" />
+              In queue
+            </p>
+            <p className="mt-0.5 text-2xl font-semibold tabular-nums tracking-tight text-blue-700 sm:text-3xl">
+              {fmt(pending)}
+            </p>
+          </div>
+          <div className="hidden h-12 w-px bg-slate-200 lg:block" aria-hidden="true" />
+          <div className="col-span-2 sm:col-span-1">
+            <p className="inline-flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wide text-slate-400 sm:text-[11px]">
+              <AppIcon name="package" size="xs" className="text-slate-400" />
+              Ops open
+            </p>
+            <p className="mt-0.5 text-2xl font-semibold tabular-nums tracking-tight text-slate-900 sm:text-3xl">
+              {fmt(opsQueueTotal)}
+            </p>
+          </div>
+        </div>
+      </header>
+
+      <section className="relative overflow-hidden rounded-2xl bg-[#080c1b] text-white">
+        <div
+          className="pointer-events-none absolute inset-0 opacity-40"
+          style={{
+            background:
+              "radial-gradient(600px 280px at 15% 20%, rgba(37,99,235,0.45), transparent 60%)",
+          }}
+          aria-hidden="true"
+        />
+        <div className="relative flex flex-col gap-6 p-5 sm:p-6 lg:flex-row lg:items-end lg:justify-between lg:p-8">
+          <div className="min-w-0 max-w-xl">
+            <p className="inline-flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-blue-300">
+              <AppIcon name="shield-check" size="xs" className="text-blue-300" />
+              Attention
+            </p>
+            <h3 className="mt-3 text-xl font-semibold tracking-tight sm:text-2xl lg:text-3xl">
+              {pending > 0
+                ? `${fmt(pending)} verification${pending === 1 ? "" : "s"} waiting on you`
+                : opsQueueTotal > 0
+                  ? "Verification queue is clear — marketplace work remains"
+                  : "Verification queue is clear"}
+            </h3>
+            <p className="mt-3 text-sm leading-relaxed text-slate-300">
+              {pending > 0
+                ? "Providers stay blocked until an admin reviews their submission."
+                : attentionLines.length
+                  ? `Also open: ${attentionLines.join(" · ")}.`
+                  : "No pending approvals. New requests will show here first."}
+            </p>
+          </div>
+          <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:gap-3">
+            <button
+              type="button"
+              onClick={() => onNavigate?.("/verification/approvals")}
+              className="w-full rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-500 sm:w-auto"
+            >
+              Open verification queue
+            </button>
+            <button
+              type="button"
+              onClick={() => onNavigate?.("/users")}
+              className="w-full rounded-xl border border-white/20 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-white/10 sm:w-auto"
+            >
+              Browse users
+            </button>
+            {(ops.pendingProducts ?? 0) > 0 ? (
+              <button
+                type="button"
+                onClick={() => onNavigate?.("/products/approvals")}
+                className="w-full rounded-xl border border-white/20 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-white/10 sm:w-auto"
+              >
+                Product approvals
+              </button>
+            ) : null}
+          </div>
+        </div>
+      </section>
+
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 lg:items-start lg:gap-6">
+        <div className="flex flex-col gap-5 lg:col-span-7">
+          <Panel>
+            <div className="mb-3 flex flex-col gap-1 sm:flex-row sm:items-baseline sm:justify-between sm:gap-3">
+              <div>
+                <h3 className="inline-flex items-center gap-2 text-base font-semibold tracking-tight text-slate-900 sm:text-lg">
+                  <AppIcon name="users" size="sm" className="text-slate-500" />
+                  Users by role
+                </h3>
+                <p className="mt-1 text-sm text-slate-500">
+                  Live directory split across platform roles
+                </p>
+              </div>
+              <p className="text-sm tabular-nums text-slate-400">{fmt(roleTotal)} total</p>
+            </div>
+            <div className="grid grid-cols-1 gap-x-6 gap-y-2.5 sm:grid-cols-2">
+              {ROLE_ROWS.map((row) => (
+                <RoleRow
+                  key={row.key}
+                  label={row.label}
+                  icon={row.icon}
+                  count={s[row.key]}
+                  total={roleTotal}
+                  tone={row.tone}
+                />
+              ))}
+            </div>
+          </Panel>
+
+          <Panel>
+            <div className="mb-3 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+              <div className="min-w-0">
+                <h3 className="inline-flex items-center gap-2 text-base font-semibold tracking-tight text-slate-900 sm:text-lg">
+                  <AppIcon name="trending-up" size="sm" className="text-slate-500" />
+                  Role distribution
+                </h3>
+                <p className="mt-1 text-sm text-slate-500">
+                  Visual breakdown of users by role
+                </p>
+              </div>
+              <div className="flex flex-col items-stretch gap-2 sm:items-end">
+                <p className="text-sm tabular-nums text-slate-400">{fmt(roleTotal)} accounts</p>
+                <div
+                  className="inline-flex rounded-xl border border-slate-200 bg-slate-50 p-0.5"
+                  role="tablist"
+                  aria-label="Role chart type"
+                >
+                  {CHART_TYPES.map((type) => {
+                    const active = roleChartType === type.id;
+                    return (
+                      <button
+                        key={type.id}
+                        type="button"
+                        role="tab"
+                        aria-selected={active}
+                        onClick={() => setRoleChartType(type.id)}
+                        className={`rounded-[0.625rem] px-2.5 py-1.5 text-xs font-semibold transition ${
+                          active
+                            ? "bg-white text-slate-900 shadow-sm"
+                            : "text-slate-500 hover:text-slate-800"
+                        }`}
+                      >
+                        {type.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+            <RoleDistributionChart
+              stats={s}
+              total={roleTotal}
+              chartType={roleChartType}
+            />
+          </Panel>
+
+          <Panel>
+            <div className="mb-4 flex flex-col gap-1 sm:flex-row sm:items-baseline sm:justify-between">
+              <div>
+                <h3 className="inline-flex items-center gap-2 text-base font-semibold tracking-tight text-slate-900 sm:text-lg">
+                  <AppIcon name="store" size="sm" className="text-slate-500" />
+                  Marketplace pulse
+                </h3>
+                <p className="mt-1 text-sm text-slate-500">
+                  Catalog health, bookings mix, and featured sellers
+                </p>
+              </div>
+              <p className="text-sm tabular-nums text-slate-400">
+                {fmt(ops.bestSellers)} best sellers · {fmt(s.totalBookings)} bookings
+              </p>
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-3">
+              {[
+                {
+                  label: "Product approvals",
+                  value: ops.pendingProducts,
+                  icon: "package",
+                  path: "/products/approvals",
+                  tone: "text-blue-700",
+                  hint: "Awaiting catalog review",
+                },
+                {
+                  label: "Payment reviews",
+                  value: ops.paymentReviews,
+                  icon: "shopping-cart",
+                  path: "/products/orders",
+                  tone: "text-amber-700",
+                  hint: "IBFT proofs to decide",
+                },
+                {
+                  label: "Low stock",
+                  value: ops.lowStock,
+                  icon: "alert-triangle",
+                  path: "/products/inventory",
+                  tone: "text-slate-900",
+                  hint: "Inventory thresholds hit",
+                },
+              ].map((card) => (
+                <button
+                  key={card.path}
+                  type="button"
+                  onClick={() => onNavigate?.(card.path)}
+                  className="rounded-xl border border-slate-200 bg-slate-50/80 p-3.5 text-left transition hover:border-slate-300 hover:bg-white"
+                >
+                  <p className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-slate-400">
+                    <AppIcon name={card.icon} size="xs" className="text-slate-400" />
+                    {card.label}
+                  </p>
+                  <p className={`mt-2 text-2xl font-semibold tabular-nums ${card.tone}`}>
+                    {fmt(card.value)}
+                  </p>
+                  <p className="mt-1 text-xs text-slate-500">{card.hint}</p>
+                </button>
+              ))}
+            </div>
+
+            <div className="mt-5 grid gap-5 border-t border-slate-100 pt-4 lg:grid-cols-2">
+              <div className="min-w-0">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-400">
+                  Bookings by status
+                </p>
+                {ops.bookingBreakdown.length > 0 ? (
+                  <div className="mt-3 space-y-2.5">
+                    {(() => {
+                      const max = Math.max(...ops.bookingBreakdown.map((b) => b.total), 1);
+                      return ops.bookingBreakdown.map((b) => (
+                        <div key={b.status} className="min-w-0">
+                          <div className="mb-1 flex items-baseline justify-between gap-2 text-sm">
+                            <span className="truncate capitalize text-slate-700">{b.status}</span>
+                            <span className="shrink-0 tabular-nums text-slate-500">
+                              {fmt(b.total)}
+                            </span>
+                          </div>
+                          <div className="h-2 overflow-hidden rounded-full bg-slate-100">
+                            <div
+                              className="h-full rounded-full bg-[#0a66c2]"
+                              style={{
+                                width: `${Math.max(Math.round((b.total / max) * 100), b.total > 0 ? 8 : 0)}%`,
+                              }}
+                            />
+                          </div>
+                        </div>
+                      ));
+                    })()}
+                  </div>
+                ) : (
+                  <p className="mt-3 text-sm text-slate-400">No booking activity in the last 90 days.</p>
+                )}
+              </div>
+
+              <div className="min-w-0">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-400">
+                    Featured products
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => onNavigate?.("/marketplace")}
+                    className="text-xs font-semibold text-blue-700 hover:text-blue-800"
+                  >
+                    Open marketplace
+                  </button>
+                </div>
+                {ops.topBestSellers?.length ? (
+                  <ul className="mt-3 divide-y divide-slate-100">
+                    {ops.topBestSellers.map((item, index) => (
+                      <li key={item.id ?? `${item.name}-${index}`} className="flex items-center gap-3 py-2.5">
+                        <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-xs font-bold tabular-nums text-slate-600">
+                          {index + 1}
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-sm font-semibold text-slate-900">{item.name}</p>
+                          <p className="truncate text-xs text-slate-500">
+                            {item.vendorName}
+                            {item.isBestSeller ? " · Best seller" : ""}
+                          </p>
+                        </div>
+                        <span className="shrink-0 text-xs tabular-nums text-slate-500">
+                          {fmt(item.soldQuantity)} sold
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="mt-3 text-sm text-slate-400">No catalog products to rank yet.</p>
+                )}
+              </div>
+            </div>
+
+            <div className="mt-4 flex flex-wrap gap-x-4 gap-y-1 border-t border-slate-100 pt-3 text-xs text-slate-500">
+              <span>
+                <span className="font-semibold tabular-nums text-slate-800">
+                  {fmt(ops.newUsers90d)}
+                </span>{" "}
+                new users (90d)
+              </span>
+              <span>
+                <span className="font-semibold tabular-nums text-slate-800">
+                  {fmt(s.totalNotifications)}
+                </span>{" "}
+                notices sent
+              </span>
+              <span>
+                <span className="font-semibold tabular-nums text-slate-800">
+                  {fmt(s.totalBookmarks)}
+                </span>{" "}
+                saves
+              </span>
+            </div>
+          </Panel>
+        </div>
+
+        <div className="flex flex-col gap-5 lg:col-span-5">
+          <Panel>
+            <p className="inline-flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-400">
+              <AppIcon name="users" size="xs" className="text-slate-400" />
+              Registry
+            </p>
+            <p className="mt-1 text-xs text-slate-400">Click a counter to open Manage Users</p>
+            <div className="mt-3 space-y-3">
+              <CounterButton
+                label="Total users"
+                value={s.totalUsers}
+                icon="users"
+                onClick={() => openUsers()}
+              />
+              <CounterButton
+                label="Verified users"
+                value={verifiedUsers}
+                icon="badge-check"
+                tone="text-emerald-700"
+                onClick={() => openUsers("verified")}
+              />
+              <CounterButton
+                label="Rejected users"
+                value={rejectedUsers}
+                icon="x"
+                tone="text-red-700"
+                onClick={() => openUsers("rejected")}
+              />
+              <CounterButton
+                label="Unverified users"
+                value={unverifiedUsers}
+                icon="shield"
+                tone="text-slate-700"
+                onClick={() => openUsers("unverified")}
+              />
+              <CounterButton
+                label="Pending verification"
+                value={pending}
+                icon="shield-check"
+                tone="text-blue-700"
+                onClick={() =>
+                  navigateToView
+                    ? navigateToView(VIEW_KEYS.VERIFICATION_APPROVALS)
+                    : onNavigate?.("/verification/approvals")
+                }
+              />
+              <CounterButton
+                label="Inactive"
+                value={s.inactiveUsers}
+                icon="user"
+                onClick={() => openUsers()}
+              />
+              <CounterButton
+                label="New users (90d)"
+                value={ops.newUsers90d}
+                icon="trending-up"
+                tone="text-slate-900"
+                onClick={() => onNavigate?.("/reports/users")}
+              />
+            </div>
+          </Panel>
+
+          <Panel>
+            <h3 className="inline-flex items-center gap-2 text-base font-semibold tracking-tight text-slate-900 sm:text-lg">
+              <AppIcon name="shield-check" size="sm" className="text-slate-500" />
+              Needs attention
+            </h3>
+            <p className="mt-1 text-sm text-slate-500">
+              Prioritized queues — open what still needs a decision
+            </p>
+            <ul className="mt-3 space-y-2">
+              {[
+                {
+                  title: "Provider verifications",
+                  desc: "Profiles waiting for approval",
+                  path: "/verification/approvals",
+                  icon: "shield-check",
+                  count: pending,
+                  tone: "bg-blue-50 text-blue-800",
+                },
+                {
+                  title: "Product approvals",
+                  desc: "Catalog submissions to review",
+                  path: "/products/approvals",
+                  icon: "package",
+                  count: ops.pendingProducts,
+                  tone: "bg-sky-50 text-sky-800",
+                },
+                {
+                  title: "Payment reviews",
+                  desc: "Bank proofs awaiting decision",
+                  path: "/products/orders",
+                  icon: "shopping-cart",
+                  count: ops.paymentReviews,
+                  tone: "bg-amber-50 text-amber-800",
+                },
+                {
+                  title: "Low stock alerts",
+                  desc: "Inventory below threshold",
+                  path: "/products/inventory",
+                  icon: "alert-triangle",
+                  count: ops.lowStock,
+                  tone: "bg-slate-100 text-slate-800",
+                },
+                {
+                  title: "Unread alerts",
+                  desc: "Admin inbox notifications",
+                  path: "/notifications",
+                  icon: "bell",
+                  count: s.unreadNotifications ?? 0,
+                  tone: "bg-indigo-50 text-indigo-800",
+                },
+              ]
+                .sort((a, b) => Number(b.count || 0) - Number(a.count || 0))
+                .map((item) => (
+                  <li key={item.path}>
+                    <button
+                      type="button"
+                      onClick={() => onNavigate?.(item.path)}
+                      className="flex w-full items-center gap-3 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-left transition hover:border-slate-300 hover:bg-slate-50"
+                    >
+                      <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-600">
+                        <AppIcon name={item.icon} size="sm" />
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-sm font-semibold text-slate-900">{item.title}</span>
+                        <span className="block truncate text-xs text-slate-500">{item.desc}</span>
+                      </span>
+                      <span
+                        className={`inline-flex min-w-[2rem] items-center justify-center rounded-full px-2 py-0.5 text-xs font-bold tabular-nums ${item.tone}`}
+                      >
+                        {fmt(item.count)}
+                      </span>
+                    </button>
+                  </li>
+                ))}
+            </ul>
+
+            <div className="mt-4 grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => onNavigate?.("/notifications/send")}
+                className="rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
+              >
+                Broadcast
+              </button>
+              <button
+                type="button"
+                onClick={() => onNavigate?.("/reports/users")}
+                className="rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
+              >
+                Reports
+              </button>
+            </div>
+          </Panel>
+        </div>
+      </div>
+    </div>
+  );
+}

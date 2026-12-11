@@ -2,32 +2,32 @@ import React from "react";
 
 export default function Mission() {
   return (
-    <section className="bg-white py-24 px-6 lg:px-24">
-      <div className="max-w-6xl mx-auto flex flex-col lg:flex-row gap-16 items-center">
-        <div className="lg:w-1/2">
-          <h2 className="text-3xl font-bold text-blue-950 mb-6">The Ecosystem Gap</h2>
-          <p className="text-slate-600 text-lg mb-4">
+    <section className="bg-white px-4 py-14 sm:px-6 sm:py-24 lg:px-24">
+      <div className="mx-auto flex max-w-6xl flex-col items-center gap-10 sm:gap-16 lg:flex-row">
+        <div className="w-full lg:w-1/2">
+          <h2 className="mb-4 text-2xl font-bold text-blue-950 sm:mb-6 sm:text-3xl">The Ecosystem Gap</h2>
+          <p className="mb-4 text-base text-slate-600 sm:text-lg">
             Aspiring e-commerce leaders often fail not for lack of talent, but due to fragmented logistics, unreliable sourcing, and isolated decision-making.
           </p>
-          <p className="text-slate-600 text-lg">
+          <p className="text-base text-slate-600 sm:text-lg">
             Our mission is to centralize the professional network, providing a high-performance infrastructure where sourcing, advisory, and transit operate as one.
           </p>
         </div>
-        <div className="lg:w-1/2 grid grid-cols-2 gap-4">
-          <div className="p-6 bg-slate-50 rounded-xl border border-slate-100">
-            <h3 className="text-4xl font-bold text-blue-600 mb-2">90%</h3>
-            <p className="text-sm text-blue-950 font-semibold">Centralized Workflow</p>
+        <div className="grid w-full grid-cols-2 gap-3 sm:gap-4 lg:w-1/2">
+          <div className="rounded-xl border border-slate-100 bg-slate-50 p-4 sm:p-6">
+            <h3 className="mb-2 text-3xl font-bold text-blue-600 sm:text-4xl">90%</h3>
+            <p className="text-sm font-semibold text-blue-950">Centralized Workflow</p>
           </div>
-          <div className="p-6 bg-blue-950 rounded-xl text-white">
-            <h3 className="text-4xl font-bold text-blue-400 mb-2">24/7</h3>
+          <div className="rounded-xl bg-blue-950 p-4 text-white sm:p-6">
+            <h3 className="mb-2 text-3xl font-bold text-blue-400 sm:text-4xl">24/7</h3>
             <p className="text-sm font-semibold">Advisory Access</p>
           </div>
-          <div className="p-6 bg-slate-100 rounded-xl border border-slate-200">
-            <h3 className="text-4xl font-bold text-blue-950 mb-2">50+</h3>
+          <div className="rounded-xl border border-slate-200 bg-slate-100 p-4 sm:p-6">
+            <h3 className="mb-2 text-3xl font-bold text-blue-950 sm:text-4xl">50+</h3>
             <p className="text-sm font-semibold">Verified Partners</p>
           </div>
-          <div className="p-6 bg-blue-600 rounded-xl text-white">
-            <h3 className="text-4xl font-bold mb-2">0</h3>
+          <div className="rounded-xl bg-blue-600 p-4 text-white sm:p-6">
+            <h3 className="mb-2 text-3xl font-bold sm:text-4xl">0</h3>
             <p className="text-sm font-semibold">Resource Fragmentation</p>
           </div>
         </div>

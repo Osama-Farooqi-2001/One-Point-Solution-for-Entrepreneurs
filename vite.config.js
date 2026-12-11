@@ -12,4 +12,33 @@ export default defineConfig({
     }),
     tailwindcss(),
   ],
+  server: {
+    port: 5173,
+    strictPort: true,
+    // Open the app root — RootEntry sends signed-in users to their dashboard.
+    open: '/',
+    proxy: {
+      '/api': {
+        target: 'http://localhost:5185',
+        changeOrigin: true,
+        secure: false,
+      },
+      // Profile pictures and documents are often served outside /api
+      '/uploads': {
+        target: 'http://localhost:5185',
+        changeOrigin: true,
+        secure: false,
+      },
+      '/media': {
+        target: 'http://localhost:5185',
+        changeOrigin: true,
+        secure: false,
+      },
+      '/files': {
+        target: 'http://localhost:5185',
+        changeOrigin: true,
+        secure: false,
+      },
+    },
+  },
 })

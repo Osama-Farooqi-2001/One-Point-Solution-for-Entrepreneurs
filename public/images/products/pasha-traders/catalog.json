@@ -1,0 +1,12 @@
+{
+  "vendorUsername": "pasha.traders",
+  "vendorName": "Pasha Traders",
+  "brand": "Pasha Traders Attars",
+  "currency": "PKR",
+  "unitOfMeasure": "bottle",
+  "skuPrefix": "PT-ATTAR",
+  "stockThreshold": 10,
+  "productCount": 15,
+  "imagesPerProduct": 2,
+  "note": "15 perfume oil bottle listings seeded as Published with images under /uploads/marketplace/"
+}

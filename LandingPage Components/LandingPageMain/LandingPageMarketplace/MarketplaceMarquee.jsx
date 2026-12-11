@@ -1,6 +1,7 @@
 // src/components/Marketplace/MarketplaceMarquee.jsx
 import React from "react";
 import Slider from "react-slick";
+import AppIcon from "../../../src/components/ui/AppIcon";
 
 import "slick-carousel/slick/slick.css";
 import "slick-carousel/slick/slick-theme.css";
@@ -37,7 +38,8 @@ export default function MarketplaceMarquee({ items }) {
                     {vendor.company}
                   </h4>
                   <p className="text-sm text-gray-500 mt-1 flex items-center gap-1">
-                    📍 {vendor.location}
+                    <AppIcon name="map-pin" size="xs" className="text-slate-400" />
+                    {vendor.location}
                   </p>
                   <p className="text-xs sm:text-sm text-gray-600 italic mt-3 bg-white/60 p-3 rounded-lg border border-slate-100 line-clamp-1">
                     "{vendor.description}"

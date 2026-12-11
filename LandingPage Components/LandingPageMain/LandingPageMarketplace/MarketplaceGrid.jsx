@@ -1,6 +1,9 @@
 // src/components/Marketplace/MarketplaceGrid.jsx
 import React, { useState } from "react";
 import Slider from "react-slick";
+import VerifiedBadge from "../../../src/components/ui/VerifiedBadge";
+import AppIcon from "../../../src/components/ui/AppIcon";
+import { isUserVerified } from "../../../src/utils/profileUtils";
 
 import "slick-carousel/slick/slick.css";
 import "slick-carousel/slick/slick-theme.css";
@@ -49,7 +52,7 @@ export default function MarketplaceGrid({ items }) {
       
       {/* FILTER CONTROLLER CHIPS BAR - Responsive Scrolling on Mobile Layouts */}
       <div className="w-full border-b border-gray-200 pb-4 mb-8">
-        <div className="flex items-center gap-2 overflow-x-auto no-scrollbar scroll-smooth pb-2 pt-1 -mx-2 px-2">
+        <div className="no-scrollbar -mx-2 flex max-w-full items-center gap-2 overflow-x-auto scroll-smooth px-2 pb-2 pt-1">
           <span className="text-[11px] font-bold text-gray-400 uppercase tracking-wider shrink-0 mr-1 hidden sm:inline">
             Sectors:
           </span>
@@ -86,13 +89,14 @@ export default function MarketplaceGrid({ items }) {
                 </div>
 
                 {/* Company Name Title */}
-                <h3 className="text-base sm:text-lg font-bold text-blue-950 tracking-tight mb-1">
-                  {vendor.company}
+                <h3 className="text-base sm:text-lg font-bold text-blue-950 tracking-tight mb-1 flex items-center gap-2">
+                  <span>{vendor.company}</span>
+                  {isUserVerified(vendor) && <VerifiedBadge user={vendor} size="sm" />}
                 </h3>
                 
                 {/* Geographic Marker Segment */}
                 <p className="text-xs text-gray-400 flex items-center gap-1 mb-3">
-                  <span>📍</span> {vendor.location}
+                  <AppIcon name="map-pin" size="xs" className="text-slate-400" /> {vendor.location}
                 </p>
 
                 {/* Operational Capabilities Summary Text */}
@@ -102,7 +106,7 @@ export default function MarketplaceGrid({ items }) {
 
                 {/* Scope-specific Meta Badges */}
                 <div className="flex flex-wrap gap-1.5 mb-5">
-                  {vendor.tags.map((tag, idx) => (
+                  {(vendor.tags ?? []).map((tag, idx) => (
                     <span key={idx} className="text-[9px] font-medium text-slate-500 bg-slate-100 px-2 py-0.5 rounded">
                       #{tag}
                     </span>

@@ -1,0 +1,138 @@
+import { ROLES, isAdminRole, normalizeRole } from "./roles";
+
+export function getDashboardHero(role, isSuperAdmin) {
+  const normalized = normalizeRole(role);
+
+  if (isAdminRole(role, isSuperAdmin)) {
+    return {
+      title: "Admin Dashboard",
+      intro: "Manage your full system operations from one place.",
+    };
+  }
+
+  const heroes = {
+    [ROLES.ENTREPRENEUR]: {
+      title: "Entrepreneur Dashboard",
+      intro: "Track your business opportunities, mentor connections, and funding options.",
+    },
+    [ROLES.VENDOR]: {
+      title: "Vendor Dashboard",
+      intro: "Oversee your vendor performance and customer interactions.",
+    },
+    [ROLES.MENTOR]: {
+      title: "Mentor Dashboard",
+      intro: "Manage your sessions, mentees, and mentorship requests.",
+    },
+    [ROLES.MARKETING]: {
+      title: "Marketing Dashboard",
+      intro: "Manage your campaigns, pricing, and client visibility.",
+    },
+    [ROLES.COURIER]: {
+      title: "Courier Dashboard",
+      intro: "Manage deliveries, pricing, and customer ratings.",
+    },
+  };
+
+  return heroes[normalized] ?? {
+    title: "User Dashboard",
+    intro: "Access your personal dashboard, profile, and resources.",
+  };
+}
+
+function fmt(value, fallback = "0") {
+  if (value === null || value === undefined) return fallback;
+  if (typeof value === "number") return value.toLocaleString();
+  return String(value);
+}
+
+export function getStatCards(role, isSuperAdmin, stats) {
+  const normalized = normalizeRole(role);
+  const s = stats ?? {};
+
+  if (isAdminRole(role, isSuperAdmin)) {
+    return [
+      { icon: "users", title: "Active Users", value: fmt(s.activeUsers ?? s.totalUsers), subtitle: "Active accounts in database" },
+      { icon: "shield-check", title: "Pending Verifications", value: fmt(s.pendingVerifications), subtitle: "Awaiting admin review" },
+      { icon: "circle-check", title: "Verified Providers", value: fmt(s.verifiedProviders), subtitle: "Live marketplace profiles" },
+      { icon: "calendar", title: "Mentor Bookings", value: fmt(s.totalBookings), subtitle: "Total platform bookings" },
+    ];
+  }
+
+  const cardsByRole = {
+    [ROLES.ENTREPRENEUR]: [
+      { icon: "calendar", title: "My Bookings", value: fmt(s.myBookings), subtitle: "Mentor sessions booked" },
+      { icon: "graduation-cap", title: "Available Mentors", value: fmt(s.availableMentors), subtitle: "Verified mentors" },
+      { icon: "store", title: "Available Vendors", value: fmt(s.availableVendors), subtitle: "Verified vendors" },
+      { icon: "bookmark", title: "Saved Favorites", value: fmt(s.favoritesCount), subtitle: "Bookmarked providers" },
+    ],
+    [ROLES.VENDOR]: [
+      { icon: "star", title: "Shop Rating", value: fmt(s.averageRating, "—"), subtitle: "Customer feedback" },
+      { icon: "circle-dollar-sign", title: "Published Plans", value: fmt(s.serviceListings ?? s.myServices), subtitle: "Active package plans" },
+      { icon: "bookmark", title: "Bookmarks", value: fmt(s.bookmarksReceived ?? s.favoritesCount), subtitle: "Saved by users" },
+      { icon: "mail", title: "Notifications", value: fmt(s.unreadNotifications), subtitle: "Unread updates" },
+    ],
+    [ROLES.MENTOR]: [
+      { icon: "clock", title: "Pending Bookings", value: fmt(s.pendingBookings), subtitle: "Awaiting confirmation" },
+      { icon: "circle-check", title: "Completed Sessions", value: fmt(s.completedSessions), subtitle: "Finished sessions" },
+      { icon: "briefcase", title: "My Services", value: fmt(s.myServices), subtitle: "Active offerings" },
+      { icon: "star", title: "Mentor Rating", value: fmt(s.averageRating, "—"), subtitle: "Average feedback" },
+    ],
+    [ROLES.MARKETING]: [
+      { icon: "megaphone", title: "Campaigns", value: fmt(s.serviceListings ?? s.myServices), subtitle: "Listed services" },
+      { icon: "star", title: "Rating", value: fmt(s.averageRating, "—"), subtitle: "Client feedback" },
+      { icon: "bookmark", title: "Favorites", value: fmt(s.favoritesReceived ?? s.favoritesCount), subtitle: "Saved by users" },
+      { icon: "mail", title: "Notifications", value: fmt(s.unreadNotifications), subtitle: "Unread updates" },
+    ],
+    [ROLES.COURIER]: [
+      { icon: "star", title: "Rating", value: fmt(s.averageRating, "—"), subtitle: "Customer feedback" },
+      { icon: "circle-dollar-sign", title: "Pricing Plans", value: fmt(s.serviceListings ?? s.myServices), subtitle: "Active rates" },
+      { icon: "bookmark", title: "Bookmarks", value: fmt(s.bookmarksReceived ?? s.favoritesCount), subtitle: "Saved by users" },
+      { icon: "mail", title: "Notifications", value: fmt(s.unreadNotifications), subtitle: "Unread updates" },
+    ],
+  };
+
+  return cardsByRole[normalized] ?? [
+    { icon: "user", title: "Profile Completeness", value: `${fmt(s.profileCompleteness, 0)}%`, subtitle: "Update your details" },
+    { icon: "search", title: "Connections", value: fmt(s.connections), subtitle: "Find mentors/vendors" },
+    { icon: "mail", title: "Notifications", value: fmt(s.unreadNotifications), subtitle: "Unread updates" },
+    { icon: "settings", title: "Actions", value: fmt(s.pendingTasks), subtitle: "Pending tasks" },
+  ];
+}
+
+export function getActionCards(role) {
+  const normalized = normalizeRole(role);
+
+  const cardsByRole = {
+    [ROLES.ENTREPRENEUR]: [
+      { icon: "briefcase", title: "Edit Profile", desc: "Update your details and get verified.", action: "Edit", path: "/profile" },
+      { icon: "graduation-cap", title: "Find a Mentor", desc: "Connect with mentors for guidance.", action: "Browse Mentors", path: "/find/mentors" },
+      { icon: "store", title: "Find Vendors", desc: "Source vendors for your needs.", action: "Browse Vendors", path: "/find/vendors" },
+    ],
+    [ROLES.VENDOR]: [
+      { icon: "briefcase", title: "Edit Profile", desc: "Build your vendor storefront profile.", action: "Edit", path: "/profile" },
+      { icon: "package", title: "My Inventory", desc: "Add and stock products for the marketplace.", action: "Inventory", path: "/products/inventory" },
+      { icon: "shield-check", title: "Get Verified", desc: "Upload CNIC and NTN for admin approval.", action: "Verify", path: "/profile" },
+    ],
+    [ROLES.MENTOR]: [
+      { icon: "calendar", title: "Upcoming Sessions", desc: "Prepare for your next mentee calls.", action: "View Sessions", path: "/mentor/book" },
+      { icon: "briefcase", title: "Edit Profile", desc: "Update your public mentor profile.", action: "Edit", path: "/profile" },
+      { icon: "circle-dollar-sign", title: "Package Plans", desc: "List your mentorship packages.", action: "Plans", path: "/profile/pricing" },
+    ],
+    [ROLES.MARKETING]: [
+      { icon: "megaphone", title: "Edit Profile", desc: "Showcase your marketing services.", action: "Edit", path: "/profile" },
+      { icon: "circle-dollar-sign", title: "Package Plans", desc: "Publish campaign and engagement packages.", action: "Plans", path: "/profile/pricing" },
+      { icon: "search", title: "Get Discovered", desc: "Appear in entrepreneur searches.", action: "Discover", path: "/discover" },
+    ],
+    [ROLES.COURIER]: [
+      { icon: "truck", title: "Edit Profile", desc: "Update coverage and fleet details.", action: "Edit", path: "/profile" },
+      { icon: "circle-dollar-sign", title: "Package Plans", desc: "Publish delivery package rates.", action: "Plans", path: "/profile/pricing" },
+      { icon: "star", title: "Get Verified", desc: "Upload documents for verification.", action: "Verify", path: "/profile" },
+    ],
+  };
+
+  return cardsByRole[normalized] ?? [
+    { icon: "user", title: "Edit Profile", desc: "Keep your profile up to date.", action: "Edit", path: "/profile" },
+    { icon: "search", title: "Find Mentors", desc: "Search mentor matches.", action: "Browse", path: "/find/mentors" },
+    { icon: "store", title: "Explore Vendors", desc: "Find the right vendors for your needs.", action: "Explore", path: "/find/vendors" },
+  ];
+}
